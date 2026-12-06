@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco,
+    Consolas, monospace;
+}
+
+:root {
+  --bg-canvas: #f7f7f5;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f1f1ec;
+  --border-hairline: #e4e4de;
+  --border-strong: #cfcfc7;
+  --text-primary: #171715;
+  --text-secondary: #5a5a54;
+  --text-muted: #87877f;
+  --accent-emerald: #0e7c5d;
+  --accent-emerald-bg: #eaf6f1;
+  --accent-emerald-border: #c3e4d7;
+  --accent-red: #b63e34;
+  --accent-red-bg: #fdf1f0;
+  --accent-red-border: #f2cfcb;
+  --accent-amber: #9a5f13;
+  --accent-amber-bg: #fcf6ea;
+  --accent-amber-border: #edd8b1;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  opacity: 0.55;
+}
