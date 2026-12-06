@@ -275,4 +275,70 @@ describe('RateDesk Financial Engine', () => {
     // $200 * 1.01 = 202 USDT * 128 = 25856; 1.85% cashout = 478.336; + flat 10 Send Money = 26344.336 -> 26344.34
     expect(pricing.basePurchaseCostBdt).toBe(26344.34);
   });
+
+  it('11. RedotPay Buy by BDT Amount computes 500/133 USDT plus cash-out, Send Money, and other charges', () => {
+    // User wants to buy ৳500 of USDT at ৳133/USDT (0% RedotPay spread), plus 1.85% cash-out + ৳10 Send Money
+    const directRes = calculateRedotPay(
+      {
+        ...DEFAULT_CALCULATOR_INPUT.redotpay,
+        inputMode: 'by_bdt',
+        bdtPurchaseAmount: 500,
+        usdtBuyRateBdt: 133,
+        redotPayConversionFeePct: 0,
+        bkashCashOutPct: 1.85,
+        applySendMoneyFee: true,
+        bkashSendMoneyFeeBdt: 10,
+      },
+      'actual'
+    );
+
+    // 500 / 133 = 3.759398... -> 3.7594 USDT
+    expect(directRes.usdtRequired).toBe(3.7594);
+    expect(directRes.merchantUsdAmount).toBe(3.76);
+    expect(directRes.totalBeforeBkashFeesBdt).toBe(500);
+    // 1.85% of 500 = 9.25 + 10 Send Money = 519.25
+    expect(directRes.cashOutChargesBdt).toBe(9.25);
+    expect(directRes.sendMoneyFeeBdt).toBe(10);
+    expect(directRes.totalAcquisitionCostBdt).toBe(519.25);
+    // 519.25 / (500/133) = 138.1205 -> 138.12 per USD
+    expect(directRes.effectiveBdtPerUsd).toBe(138.12);
+
+    // With 1% RedotPay merchant conversion spread on top of the purchased USDT:
+    const withSpread = calculateRedotPay(
+      {
+        ...DEFAULT_CALCULATOR_INPUT.redotpay,
+        inputMode: 'by_bdt',
+        bdtPurchaseAmount: 500,
+        usdtBuyRateBdt: 133,
+        redotPayConversionFeePct: 1,
+        bkashCashOutPct: 1.85,
+        applySendMoneyFee: true,
+        bkashSendMoneyFeeBdt: 10,
+      },
+      'actual'
+    );
+    // 3.759398 / 1.01 = 3.722176... -> $3.72; 519.25 / 3.722176... = 139.5017 -> ৳139.50/USD
+    expect(withSpread.merchantUsdAmount).toBe(3.72);
+    expect(withSpread.effectiveBdtPerUsd).toBe(139.5);
+
+    // Optional wallet budget deduction mode: ৳500 total budget including ৳10 Send Money & 1.85% cash-out
+    const deducted = calculateRedotPay(
+      {
+        ...DEFAULT_CALCULATOR_INPUT.redotpay,
+        inputMode: 'by_bdt',
+        bdtPurchaseAmount: 500,
+        deductChargesFromBdtBudget: true,
+        usdtBuyRateBdt: 133,
+        redotPayConversionFeePct: 0,
+        bkashCashOutPct: 1.85,
+        applySendMoneyFee: true,
+        bkashSendMoneyFeeBdt: 10,
+      },
+      'actual'
+    );
+    expect(deducted.totalAcquisitionCostBdt).toBe(500);
+    // Net USDT BDT = (500 - 10) / 1.0185 = 481.10; 481.10 / 133 = 3.6173 USDT
+    expect(deducted.totalBeforeBkashFeesBdt).toBe(481.1);
+    expect(deducted.usdtRequired).toBe(3.6173);
+  });
 });

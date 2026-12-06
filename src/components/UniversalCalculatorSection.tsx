@@ -23,6 +23,7 @@ import type {
   OptionalCurrency,
   PaymentMethodId,
   PaymentProfile,
+  RedotPayInputMode,
   SupportedCurrency,
   TaxInclusion,
   TransactionMode,
@@ -525,52 +526,87 @@ export function UniversalCalculatorSection({
             {/* 1. REDOTPAY */}
             {calculator.paymentMethod === 'redotpay' && (
               <div className="space-y-4">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div>
-                    <FieldLabel
-                      label="Merchant Purchase (USD)"
-                      tooltip="Sticker price charged by the international merchant in USD."
-                    />
-                    <NumericInput
-                      prefix="$"
-                      value={calculator.redotpay.merchantUsdAmount}
-                      onChange={(v) =>
-                        onChange((prev) => ({
-                          ...prev,
-                          redotpay: {
-                            ...prev.redotpay,
-                            merchantUsdAmount: v,
-                          },
-                        }))
-                      }
-                    />
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2">
+                  <span className="text-xs font-medium text-[var(--text-secondary)]">
+                    Calculation Direction
+                  </span>
+                  <div className="inline-flex rounded-md border border-[var(--border-hairline)] bg-white p-0.5">
+                    {(
+                      [
+                        { id: 'by_usd', label: 'By Merchant USD' },
+                        { id: 'by_bdt', label: 'Buy by BDT Amount (৳)' },
+                      ] as { id: RedotPayInputMode; label: string }[]
+                    ).map((opt) => {
+                      const active =
+                        (calculator.redotpay.inputMode ?? 'by_usd') === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() =>
+                            onChange((prev) => ({
+                              ...prev,
+                              redotpay: {
+                                ...prev.redotpay,
+                                inputMode: opt.id,
+                              },
+                            }))
+                          }
+                          className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+                            active
+                              ? 'bg-[var(--text-primary)] text-white'
+                              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
                   </div>
+                </div>
 
-                  {calculator.mode === 'actual' ? (
+                {calculator.redotpay.inputMode === 'by_bdt' ? (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <div>
                       <FieldLabel
-                        label="Actual USDT Deducted"
-                        tooltip="Exact USDT deducted by RedotPay (e.g., 20.20 USDT for a $20.00 purchase)."
+                        label="BDT Amount to Spend"
+                        tooltip="Your BDT purchase amount (e.g., ৳500) to convert into USDT/Dollar at the rate below."
                       />
                       <NumericInput
-                        suffix="USDT"
-                        value={calculator.redotpay.actualUsdtDeducted}
+                        prefix="৳"
+                        value={calculator.redotpay.bdtPurchaseAmount ?? 500}
                         onChange={(v) =>
                           onChange((prev) => ({
                             ...prev,
                             redotpay: {
                               ...prev.redotpay,
-                              actualUsdtDeducted: v,
+                              bdtPurchaseAmount: v,
                             },
                           }))
                         }
                       />
                     </div>
-                  ) : (
                     <div>
                       <FieldLabel
-                        label="RedotPay Conversion Fee"
-                        tooltip="Estimated RedotPay conversion percentage (1% = 1.01x factor)."
+                        label="USDT / Dollar Rate"
+                        hint="User-entered"
+                        tooltip="Rate per $1 / 1 USDT in BDT (e.g., ৳133 -> 500 / 133 = 3.76 USDT)."
+                      />
+                      <NumericInput
+                        prefix="৳"
+                        value={calculator.redotpay.usdtBuyRateBdt}
+                        onChange={(v) =>
+                          onChange((prev) => ({
+                            ...prev,
+                            redotpay: { ...prev.redotpay, usdtBuyRateBdt: v },
+                          }))
+                        }
+                      />
+                    </div>
+                    <div>
+                      <FieldLabel
+                        label="RedotPay Spend Spread"
+                        tooltip="Set to 0% for pure USDT value received; set to 1% if converting USDT to a USD merchant purchase."
                       />
                       <NumericInput
                         suffix="%"
@@ -586,26 +622,90 @@ export function UniversalCalculatorSection({
                         }
                       />
                     </div>
-                  )}
-
-                  <div>
-                    <FieldLabel
-                      label="USDT Acquisition Rate"
-                      hint="User-entered"
-                      tooltip="Your actual cost per 1 USDT in Bangladeshi Taka."
-                    />
-                    <NumericInput
-                      prefix="৳"
-                      value={calculator.redotpay.usdtBuyRateBdt}
-                      onChange={(v) =>
-                        onChange((prev) => ({
-                          ...prev,
-                          redotpay: { ...prev.redotpay, usdtBuyRateBdt: v },
-                        }))
-                      }
-                    />
                   </div>
-                </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div>
+                      <FieldLabel
+                        label="Merchant Purchase (USD)"
+                        tooltip="Sticker price charged by the international merchant in USD."
+                      />
+                      <NumericInput
+                        prefix="$"
+                        value={calculator.redotpay.merchantUsdAmount}
+                        onChange={(v) =>
+                          onChange((prev) => ({
+                            ...prev,
+                            redotpay: {
+                              ...prev.redotpay,
+                              merchantUsdAmount: v,
+                            },
+                          }))
+                        }
+                      />
+                    </div>
+
+                    {calculator.mode === 'actual' ? (
+                      <div>
+                        <FieldLabel
+                          label="Actual USDT Deducted"
+                          tooltip="Exact USDT deducted by RedotPay (e.g., 20.20 USDT for a $20.00 purchase)."
+                        />
+                        <NumericInput
+                          suffix="USDT"
+                          value={calculator.redotpay.actualUsdtDeducted}
+                          onChange={(v) =>
+                            onChange((prev) => ({
+                              ...prev,
+                              redotpay: {
+                                ...prev.redotpay,
+                                actualUsdtDeducted: v,
+                              },
+                            }))
+                          }
+                        />
+                      </div>
+                    ) : (
+                      <div>
+                        <FieldLabel
+                          label="RedotPay Conversion Fee"
+                          tooltip="Estimated RedotPay conversion percentage (1% = 1.01x factor)."
+                        />
+                        <NumericInput
+                          suffix="%"
+                          value={calculator.redotpay.redotPayConversionFeePct}
+                          onChange={(v) =>
+                            onChange((prev) => ({
+                              ...prev,
+                              redotpay: {
+                                ...prev.redotpay,
+                                redotPayConversionFeePct: v,
+                              },
+                            }))
+                          }
+                        />
+                      </div>
+                    )}
+
+                    <div>
+                      <FieldLabel
+                        label="USDT Acquisition Rate"
+                        hint="User-entered"
+                        tooltip="Your actual cost per 1 USDT in Bangladeshi Taka."
+                      />
+                      <NumericInput
+                        prefix="৳"
+                        value={calculator.redotpay.usdtBuyRateBdt}
+                        onChange={(v) =>
+                          onChange((prev) => ({
+                            ...prev,
+                            redotpay: { ...prev.redotpay, usdtBuyRateBdt: v },
+                          }))
+                        }
+                      />
+                    </div>
+                  </div>
+                )}
 
                 {/* Funding & bKash Fees */}
                 <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3">
@@ -613,24 +713,47 @@ export function UniversalCalculatorSection({
                     <span className="text-xs font-semibold text-[var(--text-primary)]">
                       bKash Funding & Additional Charges
                     </span>
-                    <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-primary)]">
-                      <input
-                        type="checkbox"
-                        checked={calculator.redotpay.applySendMoneyFee}
-                        onChange={(e) =>
-                          onChange((prev) => ({
-                            ...prev,
-                            redotpay: {
-                              ...prev.redotpay,
-                              applySendMoneyFee: e.target.checked,
-                            },
-                          }))
-                        }
-                        className="h-3.5 w-3.5 accent-[var(--text-primary)]"
-                      />
-                      Include Send Money Fee (
-                      {formatBdt(calculator.redotpay.bkashSendMoneyFeeBdt)})
-                    </label>
+                    <div className="flex flex-wrap items-center gap-3">
+                      {calculator.redotpay.inputMode === 'by_bdt' && (
+                        <label className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(
+                              calculator.redotpay.deductChargesFromBdtBudget
+                            )}
+                            onChange={(e) =>
+                              onChange((prev) => ({
+                                ...prev,
+                                redotpay: {
+                                  ...prev.redotpay,
+                                  deductChargesFromBdtBudget: e.target.checked,
+                                },
+                              }))
+                            }
+                            className="h-3.5 w-3.5 accent-[var(--text-primary)]"
+                          />
+                          Deduct charges from BDT budget
+                        </label>
+                      )}
+                      <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-primary)]">
+                        <input
+                          type="checkbox"
+                          checked={calculator.redotpay.applySendMoneyFee}
+                          onChange={(e) =>
+                            onChange((prev) => ({
+                              ...prev,
+                              redotpay: {
+                                ...prev.redotpay,
+                                applySendMoneyFee: e.target.checked,
+                              },
+                            }))
+                          }
+                          className="h-3.5 w-3.5 accent-[var(--text-primary)]"
+                        />
+                        Include Send Money Fee (
+                        {formatBdt(calculator.redotpay.bkashSendMoneyFeeBdt)})
+                      </label>
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -1499,15 +1622,25 @@ export function UniversalCalculatorSection({
                 result.totalBeforeBkashFeesBdt !== null && (
                   <div className="mt-3 grid grid-cols-3 gap-2 border-t border-[var(--border-hairline)] pt-2.5 text-[11px]">
                     <div>
-                      <div className="text-[var(--text-muted)]">USDT Needed</div>
+                      <div className="text-[var(--text-muted)]">
+                        {calculator.redotpay.inputMode === 'by_bdt'
+                          ? 'USDT Received'
+                          : 'USDT Needed'}
+                      </div>
                       <div className="font-semibold text-[var(--text-primary)] tabular-nums">
                         {formatUsdt(result.usdtRequired)}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[var(--text-muted)]">Factor</div>
+                      <div className="text-[var(--text-muted)]">
+                        {calculator.redotpay.inputMode === 'by_bdt'
+                          ? 'USD Value'
+                          : 'Factor'}
+                      </div>
                       <div className="font-semibold text-[var(--text-primary)] tabular-nums">
-                        {result.effectiveConversionFactor?.toFixed(4)}x
+                        {calculator.redotpay.inputMode === 'by_bdt'
+                          ? formatUsd(result.merchantUsdAmount)
+                          : `${result.effectiveConversionFactor?.toFixed(4)}x`}
                       </div>
                     </div>
                     <div>

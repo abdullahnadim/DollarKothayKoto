@@ -74,8 +74,12 @@ export interface GlobalSettings {
 }
 
 export type BkashCashOutBase = 'usdt_cost' | 'usdt_plus_send_money' | 'none';
+export type RedotPayInputMode = 'by_usd' | 'by_bdt';
 
 export interface RedotPayConfig {
+  inputMode?: RedotPayInputMode;
+  bdtPurchaseAmount?: number;
+  deductChargesFromBdtBudget?: boolean;
   merchantUsdAmount: number;
   actualUsdtDeducted: number;
   usdtBuyRateBdt: number;

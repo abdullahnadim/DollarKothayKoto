@@ -31,7 +31,18 @@ export function useRateDeskStore() {
       if (raw) {
         const parsed: unknown = JSON.parse(raw);
         if (isValidPersistedState(parsed)) {
-          setState(parsed);
+          setState({
+            ...INITIAL_PERSISTED_STATE,
+            ...parsed,
+            calculator: {
+              ...DEFAULT_CALCULATOR_INPUT,
+              ...parsed.calculator,
+              redotpay: {
+                ...DEFAULT_CALCULATOR_INPUT.redotpay,
+                ...parsed.calculator.redotpay,
+              },
+            },
+          });
         }
       }
     } catch {

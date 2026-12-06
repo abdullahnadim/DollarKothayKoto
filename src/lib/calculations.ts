@@ -283,37 +283,108 @@ export function calculateRedotPay(
   extraTaxes: TaxItem[] = [],
   extraFees: FeeItem[] = []
 ): UniversalCalculationResult {
-  const merchantUsd = d(config.merchantUsdAmount);
   const usdtRate = d(config.usdtBuyRateBdt);
   const isActual = mode === 'actual';
-
-  const usdtRequired = isActual
-    ? d(config.actualUsdtDeducted)
-    : merchantUsd.mul(Decimal.max(ZERO, HUNDRED.plus(d(config.redotPayConversionFeePct))).div(HUNDRED));
-
-  const effectiveFactor =
-    merchantUsd.gt(0) ? usdtRequired.div(merchantUsd) : new Decimal(1);
-
-  const usdtCostBdt = usdtRequired.mul(usdtRate);
-  const pureUsdBaseBdt = merchantUsd.mul(usdtRate);
-  const conversionSpreadBdt = usdtCostBdt.minus(pureUsdBaseBdt);
-
+  const isByBdt = config.inputMode === 'by_bdt';
   const sendMoney = config.applySendMoneyFee ? d(config.bkashSendMoneyFeeBdt) : ZERO;
-
-  const cashOutBase =
-    config.bkashCashOutBase === 'none'
-      ? ZERO
-      : config.bkashCashOutBase === 'usdt_plus_send_money'
-        ? usdtCostBdt.plus(sendMoney)
-        : usdtCostBdt;
-
-  const cashOutPctFee = cashOutBase.mul(d(config.bkashCashOutPct)).div(HUNDRED);
-  const cashOutFixedFee =
-    config.bkashCashOutBase === 'none' ? ZERO : d(config.bkashCashOutFixedBdt);
-  const totalCashOut = cashOutPctFee.plus(cashOutFixedFee);
-
   const networkCharge = d(config.additionalNetworkChargeBdt);
   const otherFixed = d(config.otherFixedChargesBdt);
+  const cashOutPct =
+    config.bkashCashOutBase === 'none' ? ZERO : d(config.bkashCashOutPct);
+  const cashOutFixedFee =
+    config.bkashCashOutBase === 'none' ? ZERO : d(config.bkashCashOutFixedBdt);
+  const extraWarnings: string[] = [];
+
+  let merchantUsd: Decimal;
+  let usdtRequired: Decimal;
+  let effectiveFactor: Decimal;
+  let usdtCostBdt: Decimal;
+  let pureUsdBaseBdt: Decimal;
+  let conversionSpreadBdt: Decimal;
+  let cashOutBase: Decimal;
+  let totalCashOut: Decimal;
+
+  if (isByBdt) {
+    const bdtBudget = d(config.bdtPurchaseAmount ?? 500);
+    if (config.deductChargesFromBdtBudget) {
+      const divisor = new Decimal(1).plus(cashOutPct.div(HUNDRED));
+      if (config.bkashCashOutBase === 'usdt_plus_send_money') {
+        usdtCostBdt = Decimal.max(
+          ZERO,
+          bdtBudget
+            .minus(cashOutFixedFee)
+            .minus(networkCharge)
+            .minus(otherFixed)
+            .div(divisor)
+            .minus(sendMoney)
+        );
+        cashOutBase = usdtCostBdt.plus(sendMoney);
+      } else {
+        usdtCostBdt = Decimal.max(
+          ZERO,
+          bdtBudget
+            .minus(sendMoney)
+            .minus(cashOutFixedFee)
+            .minus(networkCharge)
+            .minus(otherFixed)
+            .div(divisor)
+        );
+        cashOutBase =
+          config.bkashCashOutBase === 'none' ? ZERO : usdtCostBdt;
+      }
+      if (usdtCostBdt.lte(0) && bdtBudget.gt(0)) {
+        extraWarnings.push(
+          'BDT budget is too small to cover fixed funding fees.'
+        );
+      }
+    } else {
+      usdtCostBdt = bdtBudget;
+      cashOutBase =
+        config.bkashCashOutBase === 'none'
+          ? ZERO
+          : config.bkashCashOutBase === 'usdt_plus_send_money'
+            ? usdtCostBdt.plus(sendMoney)
+            : usdtCostBdt;
+    }
+
+    totalCashOut = cashOutBase.mul(cashOutPct).div(HUNDRED).plus(cashOutFixedFee);
+    usdtRequired = usdtRate.gt(0) ? usdtCostBdt.div(usdtRate) : ZERO;
+    effectiveFactor = Decimal.max(
+      new Decimal(1),
+      HUNDRED.plus(d(config.redotPayConversionFeePct)).div(HUNDRED)
+    );
+    merchantUsd = effectiveFactor.gt(0)
+      ? usdtRequired.div(effectiveFactor)
+      : usdtRequired;
+    pureUsdBaseBdt = merchantUsd.mul(usdtRate);
+    conversionSpreadBdt = usdtCostBdt.minus(pureUsdBaseBdt);
+  } else {
+    merchantUsd = d(config.merchantUsdAmount);
+    usdtRequired = isActual
+      ? d(config.actualUsdtDeducted)
+      : merchantUsd.mul(
+          Decimal.max(ZERO, HUNDRED.plus(d(config.redotPayConversionFeePct))).div(
+            HUNDRED
+          )
+        );
+
+    effectiveFactor =
+      merchantUsd.gt(0) ? usdtRequired.div(merchantUsd) : new Decimal(1);
+
+    usdtCostBdt = usdtRequired.mul(usdtRate);
+    pureUsdBaseBdt = merchantUsd.mul(usdtRate);
+    conversionSpreadBdt = usdtCostBdt.minus(pureUsdBaseBdt);
+
+    cashOutBase =
+      config.bkashCashOutBase === 'none'
+        ? ZERO
+        : config.bkashCashOutBase === 'usdt_plus_send_money'
+          ? usdtCostBdt.plus(sendMoney)
+          : usdtCostBdt;
+
+    const cashOutPctFee = cashOutBase.mul(cashOutPct).div(HUNDRED);
+    totalCashOut = cashOutPctFee.plus(cashOutFixedFee);
+  }
 
   const subtotalBeforeExtra = usdtCostBdt
     .plus(totalCashOut)
@@ -347,26 +418,50 @@ export function calculateRedotPay(
     ? roundMoney(totalAcquisitionCost.div(merchantUsd), 2)
     : null;
 
-  const breakdown: CalculationLineItem[] = [
-    {
-      id: 'redotpay-pure-base',
-      label: 'Merchant USD at USDT Rate',
-      amountBdt: roundMoney(pureUsdBaseBdt),
-      formulaNote: `$${roundMoney(merchantUsd).toFixed(2)} × ৳${roundMoney(usdtRate).toFixed(2)}`,
-      group: 'base',
-      isEstimate: !isActual,
-    },
-    {
-      id: 'redotpay-conversion-spread',
-      label: isActual
-        ? `RedotPay Conversion Spread (${roundMoney(effectiveFactor, 4)}x)`
-        : `RedotPay Conversion Fee (${config.redotPayConversionFeePct}%)`,
-      amountBdt: roundMoney(conversionSpreadBdt),
-      formulaNote: `${roundMoney(usdtRequired.minus(merchantUsd), 4)} USDT × ৳${roundMoney(usdtRate).toFixed(2)}`,
-      group: 'conversion',
-      isEstimate: !isActual,
-    },
-  ];
+  const breakdown: CalculationLineItem[] = isByBdt
+    ? [
+        {
+          id: 'redotpay-bdt-usdt',
+          label: `USDT Purchased (৳${roundMoney(usdtCostBdt).toFixed(2)} ÷ ৳${roundMoney(usdtRate).toFixed(2)})`,
+          amountBdt: roundMoney(usdtCostBdt),
+          formulaNote: `Receives ${roundMoney(usdtRequired, 4)} USDT (~$${roundMoney(merchantUsd).toFixed(2)} USD spending power)`,
+          group: 'base',
+          isEstimate: false,
+        },
+        ...(conversionSpreadBdt.gt(0)
+          ? [
+              {
+                id: 'redotpay-conversion-spread-info',
+                label: `Included RedotPay Conversion Spread (${config.redotPayConversionFeePct}%)`,
+                amountBdt: roundMoney(conversionSpreadBdt),
+                formulaNote: `Reduces $${roundMoney(usdtRequired).toFixed(2)} USDT to $${roundMoney(merchantUsd).toFixed(2)} merchant USD`,
+                group: 'informational' as const,
+                isEstimate: true,
+                isIncludedOnly: true,
+              },
+            ]
+          : []),
+      ]
+    : [
+        {
+          id: 'redotpay-pure-base',
+          label: 'Merchant USD at USDT Rate',
+          amountBdt: roundMoney(pureUsdBaseBdt),
+          formulaNote: `$${roundMoney(merchantUsd).toFixed(2)} × ৳${roundMoney(usdtRate).toFixed(2)}`,
+          group: 'base',
+          isEstimate: !isActual,
+        },
+        {
+          id: 'redotpay-conversion-spread',
+          label: isActual
+            ? `RedotPay Conversion Spread (${roundMoney(effectiveFactor, 4)}x)`
+            : `RedotPay Conversion Fee (${config.redotPayConversionFeePct}%)`,
+          amountBdt: roundMoney(conversionSpreadBdt),
+          formulaNote: `${roundMoney(usdtRequired.minus(merchantUsd), 4)} USDT × ৳${roundMoney(usdtRate).toFixed(2)}`,
+          group: 'conversion',
+          isEstimate: !isActual,
+        },
+      ];
 
   if (totalCashOut.gt(0)) {
     breakdown.push({
@@ -438,9 +533,9 @@ export function calculateRedotPay(
       effectiveRateBeforeBkash !== null ? roundMoney(effectiveRateBeforeBkash) : null,
     totalAcquisitionCostBdt: roundMoney(totalAcquisitionCost),
     effectiveBdtPerUsd,
-    costBasis: !isActual ? 'estimated' : extras.hasEstimateItem ? 'mixed' : 'actual',
+    costBasis: !isActual && !isByBdt ? 'estimated' : extras.hasEstimateItem ? 'mixed' : 'actual',
     hasUnverifiedTax: extras.hasUnverifiedTax,
-    warnings: extras.warnings,
+    warnings: [...extraWarnings, ...extras.warnings],
     breakdown,
   };
 }
@@ -1202,6 +1297,7 @@ export function getChannelCostForUsdAmount(
   const usd = d(usdAmount);
   if (methodId === 'redotpay') {
     const useActualFactor =
+      calculator.redotpay.inputMode !== 'by_bdt' &&
       calculator.mode === 'actual' &&
       calculator.redotpay.merchantUsdAmount > 0 &&
       calculator.redotpay.actualUsdtDeducted > 0;
@@ -1215,6 +1311,7 @@ export function getChannelCostForUsdAmount(
     const res = calculateRedotPay(
       {
         ...calculator.redotpay,
+        inputMode: 'by_usd',
         merchantUsdAmount: usdAmount,
         actualUsdtDeducted: roundMoney(usd.mul(factor), 4),
       },
@@ -1451,6 +1548,7 @@ export function comparePaymentMethods(
   const redotRes = calculateRedotPay(
     {
       ...calculator.redotpay,
+      inputMode: 'by_usd',
       merchantUsdAmount: usd.toNumber(),
       actualUsdtDeducted: roundMoney(usd.mul(redotFactor), 4),
     },

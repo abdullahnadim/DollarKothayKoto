@@ -133,6 +133,9 @@ export const DEFAULT_CALCULATOR_INPUT: UniversalCalculatorInput = {
   foreignCurrencyAmount: 20,
   foreignToUsdRate: 1,
   redotpay: {
+    inputMode: 'by_usd',
+    bdtPurchaseAmount: 500,
+    deductChargesFromBdtBudget: false,
     merchantUsdAmount: 20,
     actualUsdtDeducted: 20.2,
     usdtBuyRateBdt: 128,
