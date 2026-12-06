@@ -1,7 +1,7 @@
 import { PAYMENT_METHOD_LABELS } from './defaults';
 import { formatBdt, formatUsd } from './format';
 import type {
-  RateDeskPersistedState,
+  DollarKothayKotoState,
   TransactionRecord,
   UniversalCalculationResult,
 } from './types';
@@ -136,7 +136,7 @@ export function buildTransactionsExcelXml(transactions: TransactionRecord[]): st
    <Interior ss:Color="#F2F2EE" ss:Pattern="Solid"/>
   </Style>
  </Styles>
- <Worksheet ss:Name="RateDesk Transactions">
+ <Worksheet ss:Name="DollarKothayKoto Transactions">
   <Table>
    <Row>${headerCells}</Row>
    ${dataRows}
@@ -165,7 +165,7 @@ export function buildCalculationSummaryText(
   result: UniversalCalculationResult
 ): string {
   const lines = [
-    `RateDesk Cost Breakdown — ${PAYMENT_METHOD_LABELS[result.paymentMethod]} (${result.mode.toUpperCase()})`,
+    `DollarKothayKoto Cost Breakdown — ${PAYMENT_METHOD_LABELS[result.paymentMethod]} (${result.mode.toUpperCase()})`,
     result.merchantUsdAmount !== null
       ? `Merchant USD: ${formatUsd(result.merchantUsdAmount)}`
       : null,
@@ -198,7 +198,7 @@ export function buildCalculationSummaryText(
   return lines.join('\n');
 }
 
-export function isValidPersistedState(data: unknown): data is RateDeskPersistedState {
+export function isValidPersistedState(data: unknown): data is DollarKothayKotoState {
   if (!data || typeof data !== 'object') return false;
   const obj = data as Record<string, unknown>;
   return (

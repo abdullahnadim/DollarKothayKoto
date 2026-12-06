@@ -1,9 +1,9 @@
 import type {
+  DollarKothayKotoState,
   GlobalSettings,
   PaymentMethodId,
   PaymentProfile,
   ProductRecord,
-  RateDeskPersistedState,
   TransactionRecord,
   UniversalCalculatorInput,
 } from './types';
@@ -613,7 +613,7 @@ export const DEFAULT_TRANSACTIONS: TransactionRecord[] = [
   },
 ];
 
-export const INITIAL_PERSISTED_STATE: RateDeskPersistedState = {
+export const INITIAL_PERSISTED_STATE: DollarKothayKotoState = {
   version: 1,
   settings: DEFAULT_SETTINGS,
   calculator: DEFAULT_CALCULATOR_INPUT,

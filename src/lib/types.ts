@@ -338,7 +338,7 @@ export interface ComparisonRow {
   savingsVsHighestPct: number | null;
 }
 
-export interface RateDeskPersistedState {
+export interface DollarKothayKotoState {
   version: number;
   settings: GlobalSettings;
   calculator: UniversalCalculatorInput;

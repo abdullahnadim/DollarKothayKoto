@@ -251,4 +251,28 @@ describe('RateDesk Financial Engine', () => {
     expect(highest).toBeDefined();
     expect((lowest?.totalCostBdt ?? 0) <= (highest?.totalCostBdt ?? 0)).toBe(true);
   });
+
+  it('10. Product pricing evaluates exact channel cost at product USD without scaling fixed fees', () => {
+    const calcWithSendMoney = {
+      ...DEFAULT_CALCULATOR_INPUT,
+      redotpay: {
+        ...DEFAULT_CALCULATOR_INPUT.redotpay,
+        applySendMoneyFee: true,
+      },
+    };
+    const chatgptPro: ProductRecord = {
+      ...DEFAULT_PRODUCTS[2], // $200 ChatGPT Pro
+      priceBasis: 'USD',
+      priceUsd: 200,
+      paymentMethod: 'redotpay',
+      costMode: 'actual',
+    };
+    const pricing = calculateProductPricing(
+      chatgptPro,
+      calcWithSendMoney,
+      DEFAULT_SETTINGS
+    );
+    // $200 * 1.01 = 202 USDT * 128 = 25856; 1.85% cashout = 478.336; + flat 10 Send Money = 26344.336 -> 26344.34
+    expect(pricing.basePurchaseCostBdt).toBe(26344.34);
+  });
 });

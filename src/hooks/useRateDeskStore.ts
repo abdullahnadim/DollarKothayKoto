@@ -8,23 +8,26 @@ import {
 } from '@/lib/defaults';
 import { isValidPersistedState } from '@/lib/export';
 import type {
+  DollarKothayKotoState,
   GlobalSettings,
   PaymentProfile,
   ProductRecord,
-  RateDeskPersistedState,
   TransactionRecord,
   UniversalCalculatorInput,
 } from '@/lib/types';
 
-const STORAGE_KEY = 'ratedesk_state_v1';
+const STORAGE_KEY = 'dollarkothaykoto_state_v1';
+const LEGACY_STORAGE_KEY = 'ratedesk_state_v1';
 
 export function useRateDeskStore() {
-  const [state, setState] = useState<RateDeskPersistedState>(INITIAL_PERSISTED_STATE);
+  const [state, setState] = useState<DollarKothayKotoState>(INITIAL_PERSISTED_STATE);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
+      const raw =
+        window.localStorage.getItem(STORAGE_KEY) ??
+        window.localStorage.getItem(LEGACY_STORAGE_KEY);
       if (raw) {
         const parsed: unknown = JSON.parse(raw);
         if (isValidPersistedState(parsed)) {
@@ -253,7 +256,7 @@ export function useRateDeskStore() {
     }));
   }, []);
 
-  const restoreState = useCallback((next: RateDeskPersistedState) => {
+  const restoreState = useCallback((next: DollarKothayKotoState) => {
     setState(next);
   }, []);
 

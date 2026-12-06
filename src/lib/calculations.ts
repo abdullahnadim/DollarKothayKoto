@@ -1191,54 +1191,74 @@ export function calculateUniversalCost(
 }
 
 /**
- * Computes effective USD cost rate for a payment method using current calculator configs.
+ * Computes exact channel acquisition cost in BDT for a USD-denominated amount.
  */
-export function getEffectiveUsdRateForMethod(
+export function getChannelCostForUsdAmount(
+  usdAmount: number,
   methodId: PaymentMethodId,
   calculator: UniversalCalculatorInput,
   settings: GlobalSettings
-): { effectiveRate: number; isEstimate: boolean } {
+): { totalCostBdt: number; effectiveRate: number; isEstimate: boolean } {
+  const usd = d(usdAmount);
   if (methodId === 'redotpay') {
-    const res = calculateRedotPay(
-      { ...calculator.redotpay, merchantUsdAmount: 100 },
-      calculator.mode === 'actual' &&
-        calculator.redotpay.merchantUsdAmount > 0 &&
-        calculator.redotpay.actualUsdtDeducted > 0
-        ? 'estimated' // Use factor for arbitrary amount unless scaling
-        : 'estimated'
-    );
-    if (
+    const useActualFactor =
       calculator.mode === 'actual' &&
       calculator.redotpay.merchantUsdAmount > 0 &&
-      calculator.redotpay.actualUsdtDeducted > 0
-    ) {
-      const actualRes = calculateRedotPay(calculator.redotpay, 'actual');
-      return {
-        effectiveRate: actualRes.effectiveBdtPerUsd ?? settings.usdtBuyRateBdt,
-        isEstimate: false,
-      };
-    }
+      calculator.redotpay.actualUsdtDeducted > 0;
+    const factor = useActualFactor
+      ? d(calculator.redotpay.actualUsdtDeducted).div(
+          d(calculator.redotpay.merchantUsdAmount)
+        )
+      : HUNDRED.plus(d(calculator.redotpay.redotPayConversionFeePct)).div(
+          HUNDRED
+        );
+    const res = calculateRedotPay(
+      {
+        ...calculator.redotpay,
+        merchantUsdAmount: usdAmount,
+        actualUsdtDeducted: roundMoney(usd.mul(factor), 4),
+      },
+      useActualFactor ? 'actual' : 'estimated',
+      calculator.extraTaxes,
+      calculator.extraFees
+    );
     return {
+      totalCostBdt: res.totalAcquisitionCostBdt,
       effectiveRate: res.effectiveBdtPerUsd ?? settings.usdtBuyRateBdt,
-      isEstimate: true,
+      isEstimate: res.costBasis !== 'actual',
     };
   }
   if (methodId === 'bank_card_usd') {
-    const res = calculateBankCardUsd(calculator.bankCardUsd, calculator.mode);
+    const res = calculateBankCardUsd(
+      { ...calculator.bankCardUsd, merchantUsdAmount: usdAmount },
+      calculator.mode,
+      calculator.extraTaxes,
+      calculator.extraFees
+    );
     return {
+      totalCostBdt: res.totalAcquisitionCostBdt,
       effectiveRate:
-        res.effectiveBdtPerUsd ?? calculator.bankCardUsd.bankAppliedExchangeRateBdt,
-      isEstimate: calculator.mode === 'estimated',
+        res.effectiveBdtPerUsd ??
+        calculator.bankCardUsd.bankAppliedExchangeRateBdt,
+      isEstimate: res.costBasis !== 'actual',
     };
   }
   if (methodId === 'custom' && calculator.custom.amountBasis === 'usd') {
-    const res = calculateCustomMethod(calculator.custom, calculator.mode);
+    const res = calculateCustomMethod(
+      { ...calculator.custom, merchantUsdAmount: usdAmount },
+      calculator.mode,
+      calculator.extraTaxes,
+      calculator.extraFees
+    );
     return {
+      totalCostBdt: res.totalAcquisitionCostBdt,
       effectiveRate: res.effectiveBdtPerUsd ?? calculator.custom.exchangeRateBdt,
-      isEstimate: calculator.mode === 'estimated',
+      isEstimate: res.costBasis !== 'actual',
     };
   }
+  const fallbackTotal = roundMoney(usd.mul(d(settings.usdBuyRateBdt)));
   return {
+    totalCostBdt: fallbackTotal,
     effectiveRate: settings.usdBuyRateBdt,
     isEstimate: true,
   };
@@ -1268,14 +1288,15 @@ export function calculateProductPricing(
     basePurchaseCost = d(product.priceBdt);
     isActualCost = product.costMode === 'actual';
   } else {
-    const rateInfo = getEffectiveUsdRateForMethod(
+    const channelCost = getChannelCostForUsdAmount(
+      product.priceUsd,
       product.paymentMethod,
       calculator,
       settings
     );
-    effectiveUsdRateUsed = rateInfo.effectiveRate;
-    basePurchaseCost = d(product.priceUsd).mul(d(rateInfo.effectiveRate));
-    if (rateInfo.isEstimate) isActualCost = false;
+    effectiveUsdRateUsed = channelCost.effectiveRate;
+    basePurchaseCost = d(channelCost.totalCostBdt);
+    if (channelCost.isEstimate) isActualCost = false;
   }
 
   const supplierCharges = d(product.supplierChargesBdt);
@@ -1572,6 +1593,17 @@ export function comparePaymentMethods(
       totalChargesAndTaxBdt: roundMoney(
         d(appleRes.totalAcquisitionCostBdt).minus(d(appleQuote))
       ),
+      costBasis: 'estimated',
+    });
+  } else {
+    rows.push({
+      paymentMethod: 'apple_app_store_bdt',
+      label: PAYMENT_METHOD_SHORT_LABELS.apple_app_store_bdt,
+      comparable: false,
+      incomparableReason: 'Enter a localized App Store BDT price to compare',
+      totalCostBdt: null,
+      effectiveUsdRate: null,
+      totalChargesAndTaxBdt: null,
       costBasis: 'estimated',
     });
   }

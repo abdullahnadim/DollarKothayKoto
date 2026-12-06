@@ -86,7 +86,7 @@ export function RateDeskApp() {
   const handleExportJsonBackup = () => {
     triggerFileDownload(
       JSON.stringify(state, null, 2),
-      `ratedesk-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      `dollarkothaykoto-backup-${new Date().toISOString().slice(0, 10)}.json`,
       'application/json'
     );
     setBackupFeedback('Backup downloaded');
@@ -128,12 +128,12 @@ export function RateDeskApp() {
         <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <div className="flex h-8 w-8 items-center justify-center rounded-md bg-[var(--text-primary)] text-xs font-bold tracking-tight text-white">
-              RD
+              DK
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-sm font-semibold tracking-tight text-[var(--text-primary)]">
-                  RateDesk
+                  DollarKothayKoto
                 </h1>
                 <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
                   User-Entered Rates
@@ -274,7 +274,7 @@ export function RateDeskApp() {
       </main>
 
       <footer className="border-t border-[var(--border-hairline)] bg-white py-4 text-center text-[11px] text-[var(--text-muted)]">
-        RateDesk · Local-first browser persistence · All rates & VAT treatments are user-configured accounting assumptions.
+        DollarKothayKoto · Local-first browser persistence · All rates & VAT treatments are user-configured accounting assumptions.
       </footer>
 
       <GlobalSettingsDrawer
@@ -294,7 +294,7 @@ export function RateDeskApp() {
 
       <ConfirmModal
         open={resetConfirmOpen}
-        title="Reset all RateDesk data?"
+        title="Reset all DollarKothayKoto data?"
         description="This will restore default settings, example profiles, product catalog, and the example transaction, removing your custom saved records."
         confirmLabel="Reset Everything"
         onCancel={() => setResetConfirmOpen(false)}

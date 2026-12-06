@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'RateDesk — USD Cost & Dynamic Product Pricing Engine',
+  title: 'DollarKothayKoto — USD Cost & Dynamic Product Pricing Engine',
   description:
     'Financial acquisition cost calculator, payment fee tracker, universal tax/VAT engine, and dynamic BDT product pricing desk.',
 };

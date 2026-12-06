@@ -101,7 +101,7 @@ export function TransactionHistorySection({
     const csv = buildTransactionsCsv(filtered);
     triggerFileDownload(
       csv,
-      `ratedesk-transactions-${new Date().toISOString().slice(0, 10)}.csv`,
+      `dollarkothaykoto-transactions-${new Date().toISOString().slice(0, 10)}.csv`,
       'text/csv;charset=utf-8;'
     );
   };
@@ -110,7 +110,7 @@ export function TransactionHistorySection({
     const xml = buildTransactionsExcelXml(filtered);
     triggerFileDownload(
       xml,
-      `ratedesk-transactions-${new Date().toISOString().slice(0, 10)}.xls`,
+      `dollarkothaykoto-transactions-${new Date().toISOString().slice(0, 10)}.xls`,
       'application/vnd.ms-excel'
     );
   };
